@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   engine:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -56,7 +56,7 @@ jobs:
           echo "$resp"
           echo "run=$(echo "$resp" | jq -r '.run')" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.work.outputs.run == 'true'
         with:
           sparse-checkout: |
@@ -80,7 +80,7 @@ jobs:
             echo "No saved models yet: the first run starts from backend/kpi_cells."
           fi
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.work.outputs.run == 'true'
         with:
           python-version: "3.11"
