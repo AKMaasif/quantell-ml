@@ -1,0 +1,6 @@
+# ML engine job (GitHub Actions). Versions pinned so saved models always load.
+pandas==3.0.6
+numpy==2.4.6
+lightgbm==4.7.0
+scikit-learn==1.9.1
+joblib==1.6.0

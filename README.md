@@ -109,6 +109,53 @@ Integration details worth knowing:
 - An older-than-ingested day is rejected before it reaches the model, because the algorithm expects days in order.
 - Downloads are served through `/api/files/{cell_id}/{forecast|ranges}`. Server paths from `result["files"]` are never sent to the browser.
 
+## Running inside the Quantell platform (always on, free)
+
+The forecasting engine also runs as part of the main Quantell platform (repository `telecom-care`,
+Supabase project). No server is needed: a scheduled GitHub Actions workflow in this repository does
+the nightly work and publishes the results to Supabase, where the **ML Engineer** workspace, the NOC
+operations map and QAi read them.
+
+```
+Supabase ml_kpi_hourly ──► GitHub Actions (hourly check) ──► pipeline/engine.py
+   (uploads / KPI feed)          │                              │ gui_link.predict() per new day (unchanged ML package)
+                                 │                              │ backend/app/services (same risk / severity / dashboard logic)
+                                 ▼                              ▼
+             release "ml-engine-state" (saved models)    Supabase: ml_cells, ml_series, ml_risk_windows,
+                                                          ml_anomalies, ml_model_events, ml_accuracy, ml_runs
+                                                                   │
+                                     ML dashboard · NOC "AI Forecast" layer · predicted incidents · QAi
+```
+
+| Piece | What it does |
+|---|---|
+| `.github/workflows/ml-engine.yml` | Every hour asks Supabase `ml_job_has_work()`. If a day is waiting, a file was uploaded or someone pressed **Run now**, it restores the saved models, runs the engine and saves the models back to the `ml-engine-state` release. Otherwise it stops after a few seconds. Also runs on demand (Actions → ML engine → Run workflow). |
+| `pipeline/engine.py` | Ingests complete days in order with the real `gui_link.predict()`, then publishes cells, 7-day forecasts with likely ranges, risk windows, graded anomalies, learning events, accuracy and the overview. |
+| `pipeline/synthetic_feed.py` | Until a real KPI export writes to `ml_kpi_hourly`, cells in SYNTHETIC feed mode get the repository's sample day (1-7 Oct 2026) or a generated SYNTHETIC day once that day is over (Sri Lanka time). Labelled SYNTHETIC everywhere. |
+| `pipeline/supabase_rest.py` | Small REST client (standard library only). |
+
+Setup (once):
+
+1. In the Supabase SQL editor run `supabase/migrations/20261012_ml_forecast_engine.sql` from `telecom-care`.
+2. In this repository: Settings → Secrets and variables → Actions → add `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API). Never commit or share the key.
+3. Merge this workflow into `main` (scheduled workflows only run from the default branch), then run
+   **Actions → ML engine (forecast + publish) → Run workflow** once. The first run catches up the
+   sample days and publishes everything (about one minute).
+
+Cost: this repository is private, so GitHub gives 2,000 free Actions minutes a month. The hourly
+check uses about 1 minute per hour (~720 minutes a month) and a daily run 1-3 minutes, well inside
+the free allowance. Models are stored as a release asset (about 45 MB), also free.
+
+Local test against any Supabase project:
+
+```bash
+pip install -r pipeline/requirements.txt
+export SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...      # never commit these
+python pipeline/engine.py check
+python pipeline/engine.py run --state-dir .engine-state
+```
+
 ## Directory structure
 
 ```

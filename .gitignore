@@ -16,3 +16,6 @@ frontend/.env.local
 
 # Test scratch space
 backend/.pytest_tmp/
+
+# ML engine job state (local runs)
+.engine-state/
