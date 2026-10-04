@@ -1,0 +1,114 @@
+name: ML engine (forecast + publish)
+
+# Keeps the per-cell forecasting engine alive for the Quantell platform, free of charge:
+#   - every hour a quick check asks Supabase whether there is work (new day to ingest,
+#     a file uploaded from the ML dashboard, or a "Run now" request); if not, it stops;
+#   - when there is work it restores the saved models, runs pipeline/engine.py and saves
+#     the updated models back to the "ml-engine-state" release of this repository.
+# Required repository secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why are you running the engine?"
+        required: false
+        default: "Manual run"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ml-engine
+  cancel-in-progress: false
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      STATE_TAG: ml-engine-state
+    steps:
+      - name: Check for work
+        id: work
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::Add the SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY repository secrets to run the ML engine."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! resp=$(curl -sS --fail-with-body -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ml_job_has_work" \
+              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" -d '{}'); then
+            echo "::warning::Supabase did not answer the work check. Has supabase/migrations/20261012_ml_forecast_engine.sql been run? $resp"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$resp"
+          echo "run=$(echo "$resp" | jq -r '.run')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.work.outputs.run == 'true'
+        with:
+          sparse-checkout: |
+            backend/app
+            backend/ml
+            backend/config
+            backend/data
+            backend/scripts
+            backend/kpi_cells
+            pipeline
+
+      - name: Restore saved models
+        if: steps.work.outputs.run == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/state"
+          if gh release download "$STATE_TAG" -p "ml-engine-state.tar.gz" -D "$RUNNER_TEMP" -R "$GITHUB_REPOSITORY"; then
+            tar xzf "$RUNNER_TEMP/ml-engine-state.tar.gz" -C "$RUNNER_TEMP/state"
+            cp "$RUNNER_TEMP/ml-engine-state.tar.gz" "$RUNNER_TEMP/ml-engine-state.prev.tar.gz"
+            echo "Restored saved models."
+          else
+            echo "No saved models yet: the first run starts from backend/kpi_cells."
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.work.outputs.run == 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Install
+        if: steps.work.outputs.run == 'true'
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Run forecasting engine
+        if: steps.work.outputs.run == 'true'
+        env:
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OPENBLAS_NUM_THREADS: "1"
+        run: >
+          python pipeline/engine.py run --state-dir "$RUNNER_TEMP/state"
+          --trigger ${{ github.event_name == 'workflow_dispatch' && 'MANUAL' || 'SCHEDULE' }}
+
+      - name: Save models
+        if: always() && steps.work.outputs.run == 'true'
+        run: |
+          [ -d "$RUNNER_TEMP/state/kpi_cells" ] || { echo "Nothing to save."; exit 0; }
+          tar czf "$RUNNER_TEMP/ml-engine-state.tar.gz" -C "$RUNNER_TEMP/state" --exclude="kpi_cells/output" kpi_cells
+          gh release view "$STATE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$STATE_TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "ML engine state (automatic)" \
+              --notes "Saved models of the forecasting engine. Updated by the ML engine workflow after every run. Do not delete."
+          gh release upload "$STATE_TAG" "$RUNNER_TEMP/ml-engine-state.tar.gz" -R "$GITHUB_REPOSITORY" --clobber
+          if [ -f "$RUNNER_TEMP/ml-engine-state.prev.tar.gz" ]; then
+            gh release upload "$STATE_TAG" "$RUNNER_TEMP/ml-engine-state.prev.tar.gz" -R "$GITHUB_REPOSITORY" --clobber
+          fi
