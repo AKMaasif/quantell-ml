@@ -1,0 +1,28 @@
+{
+  "_about": [
+    "Application-level risk rules. They are applied AFTER the ML forecast and never change it.",
+    "direction 'below' = the KPI is bad when it falls under the threshold; 'above' = bad when it rises over it.",
+    "These are DEMO DEFAULTS, not approved Hutch engineering thresholds. Review them with the RF/NOC team.",
+    "A KPI with no entry under 'rules' is shown as 'Forecast available - threshold not configured'."
+  ],
+  "settings": {
+    "min_consecutive_hours": 2,
+    "merge_gap_hours": 1
+  },
+  "units": {
+    "Carrier Interference Avg": "dBm"
+  },
+  "rules": {
+    "CQI Avg": { "direction": "below", "warning": 9.0, "critical": 7.0, "label": "CQI degradation" },
+    "4G CSR (%)": { "direction": "below", "warning": 98.5, "critical": 97.5, "label": "Call setup success degradation" },
+    "Service DropRate (%)": { "direction": "above", "warning": 0.5, "critical": 1.0, "label": "Service drop rate increase" },
+    "IRAT HO Succ.Rate (E2W) (%)": { "direction": "below", "warning": 98.0, "critical": 96.5, "label": "IRAT handover degradation" },
+    "IntraFreq. HO Succ.Rate (%)": { "direction": "below", "warning": 98.0, "critical": 96.5, "label": "Intra-frequency handover degradation" },
+    "InterFreq. HO Succ.Rate (%)": { "direction": "below", "warning": 98.0, "critical": 96.5, "label": "Inter-frequency handover degradation" },
+    "HO Succ. Rate (%)": { "direction": "below", "warning": 97.0, "critical": 95.0, "label": "Handover success degradation" },
+    "CSR (%)": { "direction": "below", "warning": 99.0, "critical": 98.0, "label": "Call setup success degradation" },
+    "RQ DL (5 to 7) (%)": { "direction": "above", "warning": 1.5, "critical": 3.0, "label": "Downlink quality degradation" },
+    "SDCCH Cong. Rate (%)": { "direction": "above", "warning": 1.0, "critical": 2.0, "label": "SDCCH congestion" },
+    "TCH Cong. Rate (%)": { "direction": "above", "warning": 1.0, "critical": 2.0, "label": "TCH congestion" }
+  }
+}

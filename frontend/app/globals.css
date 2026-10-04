@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/* Hutch PredictNOC design tokens: deep navy surfaces, Hutch orange accent, cyan data accent,
+   and a reserved status palette (ok / warn / crit) that is never used for anything else. */
+@theme {
+  --color-bg: #060a13;
+  --color-surface: #0c1320;
+  --color-surface-2: #111a2b;
+  --color-surface-3: #18233a;
+  --color-line: #1c2740;
+  --color-line-strong: #2a3856;
+  --color-ink: #e9eef7;
+  --color-ink-2: #a6b3c9;
+  --color-ink-3: #6e7d98;
+  --color-brand: #ff6b00;
+  --color-brand-soft: #ff8f3d;
+  --color-data: #38bdf8;
+  --color-ok: #2fbf71;
+  --color-warn: #f5b017;
+  --color-crit: #f0524f;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "Cascadia Mono", monospace;
+  --animate-rise: rise 0.28s ease-out both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(1200px 520px at 78% -12%, rgb(255 107 0 / 0.07), transparent 62%),
+    radial-gradient(900px 480px at -8% 4%, rgb(56 189 248 / 0.05), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1, "cv11" 1;
+}
+
+::selection {
+  background: rgb(255 107 0 / 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-soft);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-surface-3) 50%, var(--color-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+  border-radius: 8px;
+}
+
+/* Recharts draws focus rings on the whole SVG; keep the chart clean. */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+input[type="range"] {
+  accent-color: var(--color-brand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

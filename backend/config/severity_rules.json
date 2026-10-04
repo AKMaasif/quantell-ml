@@ -1,0 +1,15 @@
+{
+  "_about": [
+    "How the application grades an anomaly that the ML algorithm has ALREADY flagged.",
+    "It does not decide what is an anomaly - kpi_algorithm.py does that.",
+    "score = (distance of the actual value beyond the nearest edge of the likely range) / scale",
+    "scale = max(width of the likely range, relative_scale * |expected|, min_scale)",
+    "score >= critical -> Critical, score >= high -> High, otherwise Medium."
+  ],
+  "min_scale": 0.05,
+  "relative_scale": 0.01,
+  "thresholds": {
+    "high": 2.5,
+    "critical": 5.0
+  }
+}
